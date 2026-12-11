@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>📚 Расписание 7 «Д»</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background:#0b1120; color:#e2e8f0; min-height:100vh; padding:16px;
+  }
+  .header { text-align:center; padding:10px 0 18px; }
+  .header h1 { font-size:1.5rem; color:#facc15; }
+  .header .clock { font-size:2.6rem; font-weight:700; letter-spacing:2px; }
+  .header .date { color:#94a3b8; font-size:.95rem; }
+
+  .now-card {
+    border-radius:16px; padding:16px; margin-bottom:16px;
+    background:rgba(56,189,248,.12); border:1px solid rgba(56,189,248,.35);
+  }
+  .now-card .lbl { font-size:.75rem; text-transform:uppercase; letter-spacing:1px; opacity:.85; }
+  .now-card .subj { font-size:1.6rem; font-weight:700; margin:4px 0; }
+  .now-card .timer { font-size:2.2rem; font-weight:700; font-variant-numeric:tabular-nums; }
+  .now-card .when { color:#94a3b8; font-size:.85rem; margin-top:2px; }
+
+  .day-card {
+    background:#111a2e; border-radius:14px; margin-bottom:12px; overflow:hidden;
+    border:1px solid #1e293b;
+  }
+  .day-card.today { border-color:#38bdf8; box-shadow:0 0 18px rgba(56,189,248,.15); }
+  .day-head {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:12px 14px; font-weight:700; cursor:pointer; user-select:none;
+  }
+  .day-card.today .day-head { color:#38bdf8; }
+  .day-head .badge { font-size:.7rem; background:#38bdf8; color:#0b1120; border-radius:8px; padding:2px 8px; font-weight:700; }
+  .lessons { display:none; padding:0 10px 10px; }
+  .day-card.open .lessons { display:block; }
+  .lesson {
+    display:flex; align-items:center; gap:10px;
+    padding:9px 8px; border-radius:10px; margin-bottom:4px; background:#0f172a;
+  }
+  .lesson.now { background:rgba(250,204,21,.12); border:1px solid rgba(250,204,21,.4); }
+  .lesson .time { font-size:.8rem; color:#64748b; min-width:88px; font-variant-numeric:tabular-nums; }
+  .lesson .dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .lesson .name { font-weight:600; font-size:.95rem; }
+  .lesson .now-mark { margin-left:auto; font-size:.7rem; color:#facc15; }
+  .weekend {
+    text-align:center; padding:60px 20px;
+  }
+  .weekend .big { font-size:2.2rem; color:#facc15; margin-bottom:10px; }
+  .hint { text-align:center; color:#475569; font-size:.75rem; margin-top:14px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📚 7 «Д» · 1 четверть</h1>
+  <div class="clock" id="clock">--:--:--</div>
+  <div class="date" id="dateStr"></div>
+</div>
+
+<div id="nowCard"></div>
+<div id="days"></div>
+<div class="hint">Нажми на день, чтобы развернуть расписание</div>
+
+<script>
+// ["начало","конец","предмет","смайл","цвет"]
+const SCHEDULE = [
+ {day:"Понедельник", lessons:[
+  ["08:00","08:40","РОВ","🧭","#eab308"],
+  ["08:50","09:30","География","🌍","#34d399"],
+  ["09:50","10:30","Черчение","📐","#a78bfa"],
+  ["10:50","11:30","Математика","➗","#38bdf8"],
+  ["11:40","12:20","История","🏛️","#fbbf24"],
+  ["12:30","13:10","Русский язык","📖","#ef4444"],
+  ["13:20","14:00","Физкультура","⚽","#4ade80"]]},
+ {day:"Вторник", lessons:[
+  ["08:00","08:40","Музыка","🎵","#e879f9"],
+  ["08:50","09:30","Алгебра","➗","#38bdf8"],
+  ["09:50","10:30","История","🏛️","#fbbf24"],
+  ["10:50","11:30","Физика","⚛️","#818cf8"],
+  ["11:40","12:20","Литература","📚","#f472b6"],
+  ["12:30","13:10","Алгебра","➗","#38bdf8"],
+  ["13:20","14:00","Физкультура","⚽","#4ade80"]]},
+ {day:"Среда", lessons:[
+  ["08:00","08:40","Труд","🔨","#fb923c"],
+  ["08:50","09:30","Труд","🔨","#fb923c"],
+  ["09:50","10:30","Русский язык","📖","#ef4444"],
+  ["10:50","11:30","Английский язык","🇬🇧","#2dd4bf"],
+  ["11:40","12:20","Геометрия","📐","#38bdf8"],
+  ["12:30","13:10","Биология","🧬","#84cc16"],
+  ["13:20","14:00","Литература","📚","#f472b6"]]},
+ {day:"Четверг", lessons:[
+  ["08:00","08:40","История","🏛️","#fbbf24"],
+  ["08:50","09:30","Русский язык","📖","#ef4444"],
+  ["09:50","10:30","«Мир»","🌏","#22d3ee"],
+  ["10:50","11:30","Математика","➗","#38bdf8"],
+  ["11:40","12:20","ИЗО","🎨","#c084fc"],
+  ["12:30","13:10","Английский язык","🇬🇧","#2dd4bf"],
+  ["13:20","14:00","Профориентация","💼","#94a3b8"]]},
+ {day:"Пятница", lessons:[
+  ["08:00","08:40","География","🌍","#34d399"],
+  ["08:50","09:30","Алгебра","➗","#38bdf8"],
+  ["09:50","10:30","Русский язык","📖","#ef4444"],
+  ["10:50","11:30","Информатика","💻","#60a5fa"],
+  ["11:40","12:20","Физика","⚛️","#818cf8"],
+  ["12:30","13:10","Физкультура","⚽","#4ade80"],
+  ["13:20","14:00","Английский язык","🇬🇧","#2dd4bf"]]}
+];
+const DAYS_RU = ["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"];
+
+function toMin(t){ const p=t.split(":").map(Number); return p[0]*60+p[1]; }
+function fmt(sec){
+  const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60;
+  const mm=m<10?"0"+m:""+m, ss=s<10?"0"+s:""+s;
+  return (h>0? h+":":"")+mm+":"+ss;
+}
+function soft(hex,a){
+  const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+const now = new Date();
+const dow = now.getDay();
+
+// ── Карточка «сейчас» ──
+function renderNow(){
+  const el = document.getElementById("nowCard");
+  if(dow===0 || dow===6){
+    el.innerHTML = `<div class="now-card" style="background:rgba(250,204,21,.1);border-color:rgba(250,204,21,.4);text-align:center">
+      <div class="subj" style="color:#facc15">🎉 Выходной!</div>
+      <div class="when">Отдыхай и набирайся сил 😴</div></div>`;
+    return;
+  }
+  const lessons = SCHEDULE[dow-1].lessons;
+  const secNow = now.getHours()*3600 + now.getMinutes()*60 + now.getSeconds();
+  let cur=-1, next=-1;
+  lessons.forEach((l,i)=>{
+    const s=toMin(l[0])*60, e=toMin(l[1])*60;
+    if(secNow>=s && secNow<e) cur=i;
+    if(next===-1 && s>secNow) next=i;
+  });
+  let html="";
+  if(cur>=0){
+    const l=lessons[cur], left=toMin(l[1])*60-secNow;
+    html=`<div class="now-card" style="background:${soft(l[4],.14)};border-color:${soft(l[4],.45)}">
+      <div class="lbl" style="color:${l[4]}">Сейчас идёт</div>
+      <div class="subj" style="color:${l[4]}">${l[3]} ${l[2]}</div>
+      <div class="timer" style="color:#fff">⏰ ${fmt(left)}</div>
+      <div class="when">⏳ до конца урока в ${l[1]}</div></div>`;
+  } else if(next>=0){
+    const l=lessons[next], left=toMin(l[0])*60-secNow;
+    html=`<div class="now-card" style="background:${soft(l[4],.14)};border-color:${soft(l[4],.45)}">
+      <div class="lbl" style="color:${l[4]}">Следующий урок</div>
+      <div class="subj" style="color:${l[4]}">${l[3]} ${l[2]}</div>
+      <div class="timer" style="color:#fff">⏰ ${fmt(left)}</div>
+      <div class="when">⏳ начало в ${l[0]}</div></div>`;
+  } else {
+    html=`<div class="now-card" style="text-align:center;background:rgba(250,204,21,.1);border-color:rgba(250,204,21,.4)">
+      <div class="subj" style="color:#facc15">🎉 Уроки закончились!</div>
+      <div class="when">Можно отдыхать 😎</div></div>`;
+  }
+  el.innerHTML = html;
+}
+
+// ── Карточки дней ──
+function renderDays(){
+  const wrap = document.getElementById("days");
+  if(dow===0||dow===6){
+    wrap.innerHTML = `<div class="weekend"><div class="big">🎉</div>
+      <div style="font-size:1.2rem">Сегодня ${DAYS_RU[dow].toLowerCase()} — отдыхай!</div></div>`;
+    return;
+  }
+  wrap.innerHTML = SCHEDULE.map((d,i)=>{
+    const isToday = (i===dow-1);
+    const secNow = now.getHours()*3600 + now.getMinutes()*60;
+    const rows = d.lessons.map(l=>{
+      const isNow = isToday && secNow>=toMin(l[0])*60 && secNow<toMin(l[1])*60;
+      return `<div class="lesson ${isNow?"now":""}">
+        <span class="time">${l[0]}–${l[1]}</span>
+        <span class="dot" style="background:${l[4]}"></span>
+        <span class="name" style="color:${l[4]}">${l[3]} ${l[2]}</span>
+        ${isNow?'<span class="now-mark">сейчас ●</span>':''}
+      </div>`;
+    }).join("");
+    return `<div class="day-card ${isToday?"today open":""}" onclick="this.classList.toggle('open')">
+      <div class="day-head"><span>${isToday?"📅 ":""}${d.day}</span>${isToday?'<span class="badge">СЕГОДНЯ</span>':""}</div>
+      <div class="lessons">${rows}</div></div>`;
+  }).join("");
+}
+
+// ── Часы и автообновление ──
+function tick(){
+  const n = new Date();
+  document.getElementById("clock").textContent =
+    [n.getHours(),n.getMinutes(),n.getSeconds()].map(x=>x<10?"0"+x:""+x).join(":");
+  document.getElementById("dateStr").textContent =
+    DAYS_RU[n.getDay()] + ", " + n.getDate() + "." + (n.getMonth()+1<10?"0":"") + (n.getMonth()+1);
+  renderNow();
+}
+renderDays();
+tick();
+setInterval(tick, 1000); // ⏱ живой таймер — в браузере работает всегда!
+</script>
+</body>
+</html>
